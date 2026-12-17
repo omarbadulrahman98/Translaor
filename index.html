@@ -134,10 +134,19 @@ async function speak(code = lastCode || $('to').value) {
   if (!text) return;
   if (!voices().length) await new Promise(ok => { speechSynthesis.onvoiceschanged = ok; setTimeout(ok, 1500); });
   const voice = findVoice(code);
-  if (!voice) return aiSpeak(text);
+  if (!voice && code === 'ckb') return aiSpeak(text);
   const u = new SpeechSynthesisUtterance(text);
-  u.voice = voice; u.lang = voice.lang;
+  u.lang = voice ? voice.lang : LANGS[code][2];
+  if (voice) u.voice = voice;
+  let started = false, fell = false;
+  const fallback = () => {
+    if (started || fell) return;
+    fell = true; speechSynthesis.cancel(); aiSpeak(text);
+  };
+  u.onstart = () => { started = true; };
+  u.onerror = e => { if (!['canceled','interrupted'].includes(e.error)) fallback(); };
   speechSynthesis.speak(u);
+  setTimeout(fallback, 4000);
 }
 
 let player, abort, playAt = 0, sources = [];
