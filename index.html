@@ -56,6 +56,7 @@ details input{width:100%;margin-top:8px;direction:ltr}
   <summary>ڕێکخستن</summary>
   <input id="key" type="password" placeholder="Gemini API key">
   <input id="model" value="gemini-flash-lite-latest" aria-label="Model">
+  <p id="vlist" dir="ltr"></p>
 </details>
 
 <script>
@@ -119,19 +120,26 @@ async function translate(part, f = $('from').value, t = $('to').value) {
   } finally { busy(false); }
 }
 
-function speak(code = lastCode || $('to').value) {
+const CODES = {ckb:['ckb'],en:['en','eng'],fa:['fa','fas','per'],ar:['ar','ara'],tr:['tr','tur'],fr:['fr','fra','fre'],de:['de','deu','ger']};
+const voices = () => window.speechSynthesis?.getVoices() || [];
+const findVoice = code => voices().find(v => CODES[code].includes(v.lang.replace('_','-').toLowerCase().split('-')[0]));
+function showVoices() {
+  $('vlist').textContent = 'Voices: ' + ([...new Set(voices().map(v => v.lang))].join(', ') || 'none');
+}
+window.speechSynthesis?.addEventListener('voiceschanged', showVoices);
+setTimeout(showVoices, 1000);
+async function speak(code = lastCode || $('to').value) {
   stopVoice();
   const text = $('out').textContent;
   if (!text) return;
-  const lang = LANGS[code][2];
-  const voice = window.speechSynthesis?.getVoices()
-    .find(v => v.lang.replace('_','-').toLowerCase().startsWith(lang.split('-')[0]));
+  if (!voices().length) await new Promise(ok => { speechSynthesis.onvoiceschanged = ok; setTimeout(ok, 1500); });
+  const voice = findVoice(code);
   if (!voice) return aiSpeak(text);
-  speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice; u.lang = voice.lang;
   speechSynthesis.speak(u);
 }
+
 let player, abort, playAt = 0, sources = [];
 document.addEventListener('click', () => { player ||= new AudioContext(); player.resume(); }, true);
 function stopVoice() {
